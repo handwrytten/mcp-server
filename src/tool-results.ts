@@ -31,6 +31,7 @@ export const resultSchemas: Record<string, z.ZodTypeAny> = {
   basket_add_order: raw, basket_send: raw, basket_list: raw, basket_count: record({ count: z.number() }), basket_remove: raw, basket_clear: raw,
   list_custom_card_dimensions: z.array(record({ id: z.number(), orientation: z.string(), format: z.string(), openWidth: z.union([z.string(), z.number()]), openHeight: z.union([z.string(), z.number()]), raw })),
   upload_custom_image: record({ id: z.number(), raw }), check_custom_image: raw,
+  choose_custom_image_file: record({ imageType: z.enum(["cover", "logo"]) }), upload_custom_image_file: record({ id: z.number(), raw }),
   list_custom_images: z.array(record({ id: z.number(), raw })), delete_custom_image: raw,
   create_custom_card: record({ cardId: z.number(), raw }), get_custom_card: record({ cardId: z.number(), raw }), delete_custom_card: raw,
   "preview_cards": record({ cards: z.array(raw) }), get_cards_detailed: record({ cards: z.array(raw), page: z.number(), perPage: z.number() }),

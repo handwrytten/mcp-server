@@ -21,13 +21,12 @@
 import fs from "node:fs";
 import { parseMcpServerUrl, safeErrorInfo } from "./runtime-config.js";
 import path from "node:path";
-import { urlencoded } from "express";
+import express, { urlencoded } from "express";
 import type { Request, Response } from "express";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { isInitializeRequest, isInitializedNotification } from "@modelcontextprotocol/sdk/types.js";
 import type { Handwrytten } from "handwrytten";
 import { createHandwryttenClient } from "./handwrytten-client.js";
@@ -118,7 +117,10 @@ async function runHttp(): Promise<void> {
   // Express app
   // -----------------------------------------------------------------------
 
-  const app = createMcpExpressApp({ host: "0.0.0.0" });
+  const app = express();
+  // Image files from the upload panel arrive base64-encoded in MCP tool calls (10 MB file ≈ 13.4 MB).
+  app.use(["/mcp", "/chatgpt/mcp"], express.json({ limit: "15mb" }));
+  app.use(express.json());
 
   // Trace connection setup without logging query strings, headers, bodies,
   // redirect URLs, client credentials, or authorization codes.

@@ -595,6 +595,30 @@
         "open_world_justification": "Changes records or assets in the connected Handwrytten account without submitting mail for fulfillment.",
         "destructive_justification": "Discards every unsent order in the basket."
       }
+    },
+    "choose_custom_image_file": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Opens a file picker panel without changing account records; nothing is uploaded until the user chooses a file and clicks Upload.",
+        "open_world_justification": "Only displays a panel and does not publish content or modify third-party systems.",
+        "destructive_justification": "Does not delete, overwrite or submit orders for fulfillment."
+      }
+    },
+    "upload_custom_image_file": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Stores an image file the user chose in the panel as a new account image asset, which changes account state.",
+        "open_world_justification": "Sends the user's chosen file only to the user's own Handwrytten account as a private asset.",
+        "destructive_justification": "Creates new records or assets without deleting existing records or submitting mail for fulfillment."
+      }
     }
   },
   "test_cases": [

@@ -763,4 +763,83 @@ export function registerAppTools(
       };
     }
   );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // IMAGE UPLOAD APP (user picks a file on their device inside the panel)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  const imageUploadUri = "ui://handwrytten/image-upload-v2.html";
+  const imageType = z.enum(["cover", "logo"]).describe("'cover' for full-bleed front/back, 'logo' for writing-side logo");
+
+  registerAppTool(
+    server,
+    "choose_custom_image_file",
+    {
+      title: "Choose Image File",
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      description:
+        "Open a panel where the user picks a PNG or JPEG file from their own device and uploads it for a custom card design. Use this when the image is a local file rather than a public URL. This tool's result never contains the image ID; follow the nextSteps in the result to get it from the panel after the user confirms the upload. Opening the panel uploads nothing.",
+      inputSchema: { imageType },
+      _meta: { ui: { resourceUri: imageUploadUri, csp: legacyCsp } },
+    },
+    async ({ imageType }): Promise<CallToolResult> => ({
+      content: [{ type: "text", text: JSON.stringify({ imageType, nextSteps: [
+        "Tell the user: \"Choose your image in the panel above and click Upload. Once it says Uploaded, just let me know here.\"",
+        "Then stop and wait for the user's reply. This result will never contain the image ID.",
+        "When the user says the upload is done, read the upload panel's state or context (use your host's widget or app context tool if it has one). The panel reports a line like \"cover image ID 962421\".",
+        "Use that ID as coverId (cover) or as a logo ID (logo) in create_custom_card.",
+        "If the panel's state has no image ID, the upload did not finish: ask the user to upload again. Never take an ID from list_custom_images or guess one.",
+      ] }) }],
+    })
+  );
+
+  registerAppTool(
+    server,
+    "upload_custom_image_file",
+    {
+      description:
+        "Upload an image file the user picked in the image upload panel for use in custom card designs. Accepts base64 PNG or JPEG data up to 10 MB. Returns {id, imageUrl, imageType, raw}.",
+      inputSchema: {
+        data: z.string().describe("Base64-encoded PNG or JPEG file contents"),
+        imageType,
+      },
+      annotations: { title: "Upload Image File", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      _meta: { ui: { visibility: ["app"] } },
+    },
+    async ({ data, imageType }) => {
+      try {
+        const buffer = Buffer.from(data, "base64");
+        if (!buffer.length) throw new Error("The image file is empty.");
+        // Same cap the backend applies to URL uploads.
+        if (buffer.length > MAX_UPLOAD_BYTES) throw new Error("The image file is larger than 10 MB.");
+        const mimeType = imageMimeType(buffer);
+        if (mimeType !== "image/png" && mimeType !== "image/jpeg") throw new Error("Only PNG and JPEG images can be uploaded.");
+
+        const form = new FormData();
+        form.append("file", new Blob([buffer], { type: mimeType }), mimeType === "image/png" ? "image.png" : "image.jpg");
+        form.append("type", imageType);
+        const img = await client.customCards.uploadImage({ file: form, imageType });
+        return { content: [{ type: "text" as const, text: JSON.stringify(img) }] };
+      } catch (e: any) {
+        return err(e);
+      }
+    }
+  );
+
+  registerAppResource(
+    server,
+    imageUploadUri,
+    imageUploadUri,
+    { mimeType: RESOURCE_MIME_TYPE, _meta: resourceMeta },
+    async (): Promise<ReadResourceResult> => {
+      const html = await fs.readFile(path.join(DIST_DIR, "image-upload.html"), "utf-8");
+      return {
+        contents: [
+          { uri: imageUploadUri, mimeType: RESOURCE_MIME_TYPE, text: html, _meta: resourceMeta },
+        ],
+      };
+    }
+  );
 }
+
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;

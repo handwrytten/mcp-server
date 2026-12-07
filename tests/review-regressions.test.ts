@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createHandwryttenClient } from "../src/handwrytten-client.js";
 import { registerTools } from "../src/tools.js";
-import { registerAppTools } from "../src/app-tools.js";
+import { registerAppTools, MAX_UPLOAD_BYTES } from "../src/app-tools.js";
 import { escapeHtml, formatPrice } from "../src/ui/formatting.js";
 
 async function connect(fetch: typeof globalThis.fetch) {
@@ -80,7 +80,7 @@ test("tool names remain unique after client normalization; UI helpers are app-on
     const { tools } = await session.client.listTools();
     const normalized = tools.map(t => t.name.toLowerCase().replace(/[^a-z0-9_]/g, "_"));
     assert.equal(new Set(normalized).size, tools.length);
-    const helpers = new Set(["render_writing_preview", "get_cards_detailed", "get_card_image", "get_basket_summary", "basket_remove_item", "basket_clear_all"]);
+    const helpers = new Set(["render_writing_preview", "get_cards_detailed", "get_card_image", "get_basket_summary", "basket_remove_item", "basket_clear_all", "upload_custom_image_file"]);
     for (const tool of tools) {
       assert.match(tool.name, /^[a-z][a-z0-9_]*$/);
       assert.ok(tool.description && tool.description.length > 30, tool.name);
@@ -90,7 +90,7 @@ test("tool names remain unique after client normalization; UI helpers are app-on
         assert.equal(tool._meta?.["openai/visibility"], "private");
       }
     }
-    for (const name of ["preview_cards", "preview_writing", "view_basket"]) {
+    for (const name of ["preview_cards", "preview_writing", "view_basket", "choose_custom_image_file"]) {
       const tool = tools.find(t => t.name === name)!;
       assert.equal(tool._meta?.["openai/outputTemplate"], (tool._meta?.ui as any).resourceUri);
     }
@@ -250,5 +250,34 @@ test("reviewer workflow saves a recipient, prepares an unsent draft, reviews and
     await call("basket_send", { confirmSend: true, testMode: true });
     assert.equal(sends, 1);
     assert.equal((await call("view_basket")).count, 0);
+  } finally { await session.close(); }
+});
+
+test("device image uploads accept only PNG/JPEG up to 10 MB and reach the backend as multipart", async () => {
+  const requests: { url: string; body: any }[] = [];
+  const session = await connect(async (url, init) => {
+    requests.push({ url: String(url), body: init?.body });
+    return Response.json({ httpCode: 200, status: "ok", id: 77, image_url: "https://cdn.handwrytten.com/x.png" });
+  });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+  try {
+    for (const data of ["", Buffer.from("GIF89a....").toString("base64"), Buffer.from("not an image").toString("base64"),
+      Buffer.concat([png, Buffer.alloc(MAX_UPLOAD_BYTES)]).toString("base64")]) {
+      const result = await session.client.callTool({ name: "upload_custom_image_file", arguments: { data, imageType: "cover" } });
+      assert.equal(result.isError, true);
+    }
+    assert.equal(requests.length, 0);
+
+    const result = await session.client.callTool({ name: "upload_custom_image_file", arguments: { data: png.toString("base64"), imageType: "logo" } });
+    assert.ok(!result.isError, JSON.stringify(result));
+    assert.equal((result.structuredContent as any).result.id, 77);
+    assert.equal(requests.length, 1);
+    assert.match(requests[0].url, /cards\/uploadCustomLogo$/);
+    const form = requests[0].body as FormData;
+    assert.equal(form.get("type"), "logo");
+    const file = form.get("file") as File;
+    assert.equal(file.type, "image/png");
+    assert.equal(file.name, "image.png");
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), png);
   } finally { await session.close(); }
 });

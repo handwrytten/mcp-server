@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload Image</title>
+  <link rel="stylesheet" href="./image-upload.css" />
+</head>
+<body>
+  <div id="app">
+    <label for="file-input" id="file-label">Choose an image (PNG or JPEG, up to 10 MB)</label>
+    <input id="file-input" type="file" accept="image/png,image/jpeg" />
+    <img id="preview" alt="Selected image" hidden />
+    <button id="upload-btn" type="button" disabled>Upload</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+  <script type="module" src="./image-upload.ts"></script>
+</body>
+</html>

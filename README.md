@@ -55,6 +55,10 @@ Config file locations:
 claude mcp add handwrytten --transport http https://mcp.handwrytten.com/mcp
 ```
 
+#### Automatio
+
+In [Automatio](https://automatio.ai), open **Integrations > MCP**, choose **Add by URL**, name it `Handwrytten`, paste `https://mcp.handwrytten.com/mcp`, pick **Sign in with the provider (OAuth)** and press **Save and continue**.
+
 ### Option B: Remote Server (API Key — third-party clients & gateways)
 
 The hosted server also accepts your Handwrytten API key directly — the recommended path for MCP gateways (such as [Runlayer](https://www.runlayer.com)), custom agents, and other integrations where an interactive OAuth sign-in isn't practical.
